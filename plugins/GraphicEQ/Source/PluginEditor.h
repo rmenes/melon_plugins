@@ -73,13 +73,17 @@ private:
     melon::PresetBar presetBar { processor.presets };
     ResponseCurve      curve;
 
-    std::vector<Band> bands10, bands31;
+    std::vector<Band> bands7, bands10, bands31;
+    Band              level7; // GE-7 Level slider (7-band mode only)
 
-    std::unique_ptr<ComboBoxAttachment> modeAttachment;
+    std::vector<Band>& bandsFor (int numBands) { return numBands == 31 ? bands31 : (numBands == 7 ? bands7 : bands10); }
+
+    std::unique_ptr<juce::ParameterAttachment> modeAttachment; // matches menu item ID = choice index + 1
     std::unique_ptr<ButtonAttachment>   preciseAttachment, bypassAttachment;
     std::unique_ptr<SliderAttachment>   outputAttachment;
 
     int shownBands = 0;
+    juce::Rectangle<int> levelDivider;
     geq::Design design;
     int    designBands = 0;
     double designFs    = 0.0;

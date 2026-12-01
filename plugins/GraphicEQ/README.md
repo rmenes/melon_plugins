@@ -1,14 +1,20 @@
 # Melon GraphicEQ — VST3 / LV2 graphic equalizer
 
-Graphic equalizer with **10 bands** (one octave each) or **31 bands** (third-octave, ISO standard), built with [JUCE](https://juce.com).
+Graphic equalizer with three layouts, built with [JUCE](https://juce.com):
+- **7 bands (GE-7):** the seven guitar bands of the Boss GE-7 pedal, with its ±15 dB range and Level slider.
+- **10 bands:** one octave each.
+- **31 bands:** third-octave, ISO standard.
 The same code produces **VST3** (Windows, Linux and Mac), **LV2** (Linux) and a **Standalone** app.
 
 ![31 bands](docs/screenshot-31.png)
 
+![7 bands (GE-7)](docs/screenshot-ge7.png)
+
 ## Features
 
-- **10- or 31-band selector**, which can be automated. Each mode keeps its own settings, and switching does a short fade so it doesn't click.
-- **±12 dB range** on every band. Double-click a slider to reset it to 0 dB.
+- **7-, 10- or 31-band selector**, which can be automated. New instances start in GE-7 mode, the lightest layout (7 filters), which suits Melon Pedal. Each mode keeps its own settings, and switching does a short fade so it doesn't click.
+- **GE-7 mode:** bands at 100, 200, 400, 800 Hz, 1.6, 3.2 and 6.4 kHz with ±15 dB each, like the Boss GE-7. The first six are peaking filters and the 6.4 kHz band is a treble shelf, as on the pedal. A separate **Level** slider (±15 dB) boosts or cuts the overall signal; it only applies in this mode.
+- **±12 dB range** on every band in the 10- and 31-band modes. Double-click a slider to reset it to 0 dB.
 - **Precise mode:** compensates for the interaction between neighbouring bands so the response curve passes through the slider values. Without it, a typical graphic EQ is off by 5–9 dB when several adjacent bands are raised together; with it, the error stays below 1 dB.
 - **Response curve** drawn in real time.
 - **Output gain** (−24 to +12 dB), **Bypass** linked to the host's bypass, and a **Reset** button.

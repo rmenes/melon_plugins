@@ -175,10 +175,21 @@ GraphicEqEditor::GraphicEqEditor (GraphicEqProcessor& p)
     melon::setUpVersionLabel (versionLabel);
     addAndMakeVisible (versionLabel);
 
+    // item ID = choice index + 1; listed in order of size
+    modeBox.addItem ("7 bands (GE-7)", 3);
     modeBox.addItem ("10 bands", 1);
     modeBox.addItem ("31 bands", 2);
     addAndMakeVisible (modeBox);
-    modeAttachment = std::make_unique<ComboBoxAttachment> (processor.apvts, "mode", modeBox);
+
+    // Linked by item ID rather than list position, so the menu can list the layouts by size
+    modeAttachment = std::make_unique<juce::ParameterAttachment> (
+        *processor.apvts.getParameter ("mode"),
+        [this] (float index) { modeBox.setSelectedId (juce::roundToInt (index) + 1, juce::dontSendNotification); });
+    modeBox.onChange = [this] {
+        if (const int id = modeBox.getSelectedId(); id > 0)
+            modeAttachment->setValueAsCompleteGesture ((float) (id - 1));
+    };
+    modeAttachment->sendInitialUpdate();
 
     preciseButton.setTooltip ("Compensates for the interaction between neighbouring bands so the curve follows the sliders");
     addAndMakeVisible (preciseButton);
@@ -206,35 +217,39 @@ GraphicEqEditor::GraphicEqEditor (GraphicEqProcessor& p)
 
     addAndMakeVisible (curve);
 
-    for (int n : { 10, 31 })
+    auto makeBand = [this] (const juce::String& paramId, const juce::String& text, float fontSize)
     {
-        auto& list        = (n == 31 ? bands31 : bands10);
+        Band b;
+        b.slider = std::make_unique<juce::Slider> (juce::Slider::LinearVertical, juce::Slider::NoTextBox);
+        b.slider->setDoubleClickReturnValue (true, 0.0);
+        b.slider->setPopupDisplayEnabled (true, true, this);
+        b.slider->setMouseDragSensitivity (300);
+        addChildComponent (*b.slider);
+
+        b.label = std::make_unique<juce::Label> ("", text);
+        b.label->setJustificationType (juce::Justification::centred);
+        b.label->setFont (juce::FontOptions (fontSize));
+        b.label->setColour (juce::Label::textColourId, colours::dimText);
+        b.label->setMinimumHorizontalScale (0.7f);
+        addChildComponent (*b.label);
+
+        b.attachment = std::make_unique<SliderAttachment> (processor.apvts, paramId, *b.slider);
+        return b;
+    };
+
+    for (int n : { 7, 10, 31 })
+    {
         const auto& freqs = geq::bandFrequencies (n);
-
         for (int i = 0; i < n; ++i)
-        {
-            Band b;
-            b.slider = std::make_unique<juce::Slider> (juce::Slider::LinearVertical, juce::Slider::NoTextBox);
-            b.slider->setDoubleClickReturnValue (true, 0.0);
-            b.slider->setPopupDisplayEnabled (true, true, this);
-            b.slider->setMouseDragSensitivity (300);
-            addChildComponent (*b.slider);
-
-            b.label = std::make_unique<juce::Label> ("", geq::frequencyLabel (freqs[(size_t) i]));
-            b.label->setJustificationType (juce::Justification::centred);
-            b.label->setFont (juce::FontOptions (n == 31 ? 10.0f : 13.0f));
-            b.label->setColour (juce::Label::textColourId, colours::dimText);
-            b.label->setMinimumHorizontalScale (0.7f);
-            addChildComponent (*b.label);
-
-            b.attachment = std::make_unique<SliderAttachment> (processor.apvts,
-                                                               GraphicEqProcessor::bandParamId (n, i), *b.slider);
-            list.push_back (std::move (b));
-        }
+            bandsFor (n).push_back (makeBand (GraphicEqProcessor::bandParamId (n, i),
+                                              geq::frequencyLabel (freqs[(size_t) i]), n == 31 ? 10.0f : 13.0f));
     }
 
+    level7 = makeBand ("level7", "Level", 13.0f);
+    level7.label->setColour (juce::Label::textColourId, colours::text);
+
     setResizable (true, true);
-    setResizeLimits (860, 486, 1800, 1036);
+    setResizeLimits (980, 486, 1800, 1036);
     setSize (1000, 586);
 
     updateVisibleBands();
@@ -261,6 +276,12 @@ void GraphicEqEditor::paint (juce::Graphics& g)
         g.setColour (colours::grid);
         g.fillRect (logoBounds.getRight() + 10, logoBounds.getY() + 6, 1, logoBounds.getHeight() - 12);
     }
+
+    if (! levelDivider.isEmpty())
+    {
+        g.setColour (colours::grid);
+        g.fillRect (levelDivider);
+    }
 }
 
 void GraphicEqEditor::resized()
@@ -275,13 +296,13 @@ void GraphicEqEditor::resized()
     header.removeFromLeft (20);
     melon::layoutTitle (header.removeFromLeft (110), titleLabel, versionLabel);
     header = header.reduced (0, 4);
-    modeBox.setBounds (header.removeFromLeft (120).reduced (0, 2));
+    modeBox.setBounds (header.removeFromLeft (140).reduced (0, 2));
     header.removeFromLeft (12);
-    preciseButton.setBounds (header.removeFromLeft (130));
-    bypassButton.setBounds (header.removeFromLeft (90));
-    resetButton.setBounds (header.removeFromLeft (70).reduced (0, 2));
-    outputSlider.setBounds (header.removeFromRight (190));
-    outputLabel.setBounds (header.removeFromRight (50));
+    preciseButton.setBounds (header.removeFromLeft (122));
+    bypassButton.setBounds (header.removeFromLeft (82));
+    resetButton.setBounds (header.removeFromLeft (64).reduced (0, 2));
+    outputSlider.setBounds (header.removeFromRight (170));
+    outputLabel.setBounds (header.removeFromRight (52));
 
     area.removeFromTop (8);
     presetBar.setBounds (area.removeFromTop (28));
@@ -289,11 +310,27 @@ void GraphicEqEditor::resized()
     curve.setBounds (area.removeFromTop (juce::jmax (120, area.getHeight() * 2 / 5)));
     area.removeFromTop (10);
 
-    auto& list = (shownBands == 31 ? bands31 : bands10);
+    auto& list = bandsFor (shownBands);
     if (list.empty())
         return;
 
-    auto labels      = area.removeFromBottom (18);
+    auto labels = area.removeFromBottom (18);
+
+    // GE-7: Level slider on the right, set apart from the bands like on the pedal
+    if (shownBands == 7)
+    {
+        const int colW7 = area.getWidth() / 9;
+        auto levelArea  = area.removeFromRight (colW7);
+        level7.slider->setBounds (levelArea);
+        level7.label->setBounds (levelArea.getX() - 2, labels.getY(), levelArea.getWidth() + 4, labels.getHeight());
+        area.removeFromRight (colW7 / 2);
+        levelDivider = juce::Rectangle<int> (area.getRight() + colW7 / 4, area.getY() + 8, 1, area.getHeight() - 16);
+    }
+    else
+    {
+        levelDivider = {};
+    }
+
     const float colW = (float) area.getWidth() / (float) list.size();
 
     for (size_t i = 0; i < list.size(); ++i)
@@ -312,17 +349,17 @@ void GraphicEqEditor::updateVisibleBands()
         return;
 
     shownBands = n;
-    for (auto& b : bands10)
-    {
-        b.slider->setVisible (n == 10);
-        b.label->setVisible (n == 10);
-    }
-    for (auto& b : bands31)
-    {
-        b.slider->setVisible (n == 31);
-        b.label->setVisible (n == 31);
-    }
+    for (int layout : { 7, 10, 31 })
+        for (auto& b : bandsFor (layout))
+        {
+            b.slider->setVisible (n == layout);
+            b.label->setVisible (n == layout);
+        }
+
+    level7.slider->setVisible (n == 7);
+    level7.label->setVisible (n == 7);
     resized();
+    repaint();
 }
 
 void GraphicEqEditor::updateCurve()
@@ -364,7 +401,7 @@ void GraphicEqEditor::updateCurve()
         curvePts.push_back ({ (float) f, (float) (bypass ? 0.0 : design.responseDb (gains, f)) });
     }
     for (int i = 0; i < n; ++i)
-        bandPts.push_back ({ (float) design.frequency (i), (float) sliders[i] });
+        bandPts.push_back ({ (float) design.matchFrequency (i), (float) sliders[i] });
 
     curve.setData (std::move (curvePts), std::move (bandPts), bypass);
 }
@@ -372,9 +409,16 @@ void GraphicEqEditor::updateCurve()
 void GraphicEqEditor::resetBands()
 {
     const int n = processor.currentNumBands();
+
+    juce::StringArray ids;
     for (int i = 0; i < n; ++i)
+        ids.add (GraphicEqProcessor::bandParamId (n, i));
+    if (n == 7)
+        ids.add ("level7");
+
+    for (auto& id : ids)
     {
-        if (auto* param = processor.apvts.getParameter (GraphicEqProcessor::bandParamId (n, i)))
+        if (auto* param = processor.apvts.getParameter (id))
         {
             param->beginChangeGesture();
             param->setValueNotifyingHost (param->convertTo0to1 (0.0f));

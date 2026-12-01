@@ -9,7 +9,7 @@ All plugins share the same identity (manufacturer **Melon**) and the same build 
 
 | Plugin | Type | Folder |
 |---|---|---|
-| **Melon GraphicEQ** | 10/31-band graphic equalizer | `plugins/GraphicEQ` |
+| **Melon GraphicEQ** | 7-band (GE-7 style), 10-band and 31-band graphic equalizer | `plugins/GraphicEQ` |
 | **Melon Chorus** | Stereo guitar chorus (Rate, Depth, Width, Mix, Tone) | `plugins/Chorus` |
 | **Melon Flanger** | MXR M117R-style flanger (Manual, Width, Speed, Regen, Mix) | `plugins/Flanger` |
 | **Melon Guitar Synth** | EHX Micro Synthesizer-style guitar synth (4 voices, Attack Delay, swept resonant filter) | `plugins/GuitarSynth` |

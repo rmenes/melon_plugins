@@ -1,7 +1,9 @@
 // EqDsp.h - graphic equalizer DSP core (plain C++17, no JUCE dependency)
 //
-// - ISO octave bands (10 bands) or third-octave bands (31 bands)
-// - Peaking biquad filters (RBJ / Audio EQ Cookbook formulas)
+// - ISO octave bands (10 bands), third-octave bands (31 bands), or the seven
+//   guitar bands of the Boss GE-7 pedal (100 Hz - 6.4 kHz, +/-15 dB)
+// - Peaking biquad filters (RBJ / Audio EQ Cookbook formulas); in GE-7 mode the
+//   6.4 kHz band is a high shelf, like on the pedal
 // - "Precise" mode: compensates for the interaction between neighbouring bands so the
 //   resulting curve passes through the slider values (interaction-matrix method,
 //   inspired by Liski & Valimaki, "The Quest for the Best Graphic Equalizer", 2017)
@@ -19,17 +21,29 @@ namespace geq
 {
 constexpr int    kMaxBands          = 31;
 constexpr double kPi                = 3.14159265358979323846;
-constexpr double kSliderRangeDb     = 12.0;  // slider range: +/-12 dB
-constexpr double kMaxFilterGainDb   = 24.0;  // internal filter gain limit in precise mode
+constexpr double kSliderRangeDb     = 12.0;  // slider range: +/-12 dB (10 and 31 bands)
+constexpr double kGe7RangeDb        = 15.0;  // GE-7 slider range: +/-15 dB (bands and Level)
+constexpr double kMaxFilterGainDb   = 30.0;  // internal filter gain limit in precise mode
 constexpr double kPrototypeGainDb   = 12.0;  // gain used to measure band interaction
+
+// Supported layouts: 7 (GE-7), 10 (octave) and 31 (third-octave). Anything else means 10.
+inline int validBands (int numBands) { return numBands == 31 || numBands == 7 ? numBands : 10; }
+
+inline double sliderRangeDb (int numBands) { return validBands (numBands) == 7 ? kGe7RangeDb : kSliderRangeDb; }
 
 inline const std::vector<double>& bandFrequencies (int numBands)
 {
+    static const std::vector<double> f7  { 100, 200, 400, 800, 1600, 3200, 6400 };
     static const std::vector<double> f10 { 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
     static const std::vector<double> f31 { 20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630,
                                            800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000,
                                            12500, 16000, 20000 };
-    return numBands == 31 ? f31 : f10;
+    switch (validBands (numBands))
+    {
+        case 7:  return f7;
+        case 31: return f31;
+        default: return f10;
+    }
 }
 
 inline std::string frequencyLabel (double f)
@@ -49,7 +63,15 @@ inline double qFromBandwidth (double bwOctaves)
     return std::sqrt (p) / (p - 1.0);
 }
 
-inline double bandQ (int numBands) { return qFromBandwidth (numBands == 31 ? 1.0 / 3.0 : 1.0); }
+inline double bandQ (int numBands) { return qFromBandwidth (validBands (numBands) == 31 ? 1.0 / 3.0 : 1.0); }
+
+enum class BandType { peaking, highShelf };
+
+// GE-7: the top slider (6.4 kHz) is a treble shelf; every other band is a peaking filter
+inline BandType bandType (int numBands, int index)
+{
+    return (validBands (numBands) == 7 && index == 6) ? BandType::highShelf : BandType::peaking;
+}
 
 struct Coeffs
 {
@@ -74,6 +96,26 @@ inline Coeffs peaking (double freq, double q, double gainDb, double fs)
     return c;
 }
 
+// RBJ high shelf with shelf slope S = 1; "freq" is the midpoint of the transition
+inline Coeffs highShelf (double freq, double gainDb, double fs)
+{
+    freq = std::min (freq, 0.45 * fs);
+    const double A     = std::pow (10.0, gainDb / 40.0);
+    const double w0    = 2.0 * kPi * freq / fs;
+    const double cw    = std::cos (w0);
+    const double alpha = std::sin (w0) / 2.0 * std::sqrt (2.0); // S = 1
+    const double sA    = 2.0 * std::sqrt (A) * alpha;
+    const double a0    = (A + 1.0) - (A - 1.0) * cw + sA;
+
+    Coeffs c;
+    c.b0 = A * ((A + 1.0) + (A - 1.0) * cw + sA) / a0;
+    c.b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cw) / a0;
+    c.b2 = A * ((A + 1.0) + (A - 1.0) * cw - sA) / a0;
+    c.a1 = 2.0 * ((A - 1.0) - (A + 1.0) * cw) / a0;
+    c.a2 = ((A + 1.0) - (A - 1.0) * cw - sA) / a0;
+    return c;
+}
+
 inline double magnitudeDb (const Coeffs& c, double freq, double fs)
 {
     const double w  = 2.0 * kPi * freq / fs;
@@ -91,7 +133,7 @@ class Design
 public:
     void configure (int numBands, double sampleRate)
     {
-        n     = numBands == 31 ? 31 : 10;
+        n     = validBands (numBands);
         fs    = sampleRate;
         q     = bandQ (n);
         freqs = bandFrequencies (n);
@@ -102,6 +144,21 @@ public:
     double sampleRate() const { return fs; }
     double frequency (int i) const { return freqs[(size_t) i]; }
     double getQ() const { return q; }
+    BandType type (int i) const { return bandType (n, i); }
+
+    // Filter coefficients for band i at the given gain
+    Coeffs coeffs (int i, double gainDb) const
+    {
+        return type (i) == BandType::highShelf ? highShelf (frequency (i), gainDb, fs)
+                                               : peaking (frequency (i), q, gainDb, fs);
+    }
+
+    // Frequency where band i should reach its slider value: the centre for a peaking band,
+    // one octave above the midpoint for a shelf (where it is close to full gain)
+    double matchFrequency (int i) const
+    {
+        return type (i) == BandType::highShelf ? std::min (frequency (i) * 2.0, 0.45 * fs) : frequency (i);
+    }
 
     // Converts slider values (dB) into the actual gain of each filter (dB)
     void filterGains (const double* sliderDb, bool precise, double* out) const
@@ -128,21 +185,21 @@ public:
         double sum = 0.0;
         for (int m = 0; m < n; ++m)
             if (std::abs (filterGainsDb[m]) > 1.0e-6)
-                sum += magnitudeDb (peaking (freqs[(size_t) m], q, filterGainsDb[m], fs), freq, fs);
+                sum += magnitudeDb (coeffs (m, filterGainsDb[m]), freq, fs);
         return sum;
     }
 
 private:
     void buildInverseInteractionMatrix()
     {
-        // B[k][m] = normalised response of filter m (at the prototype gain) at centre frequency k
+        // B[k][m] = normalised response of filter m (at the prototype gain) at the match frequency of band k
         std::array<std::array<double, 2 * kMaxBands>, kMaxBands> a {};
         for (int k = 0; k < n; ++k)
         {
             for (int m = 0; m < n; ++m)
             {
-                const auto c = peaking (freqs[(size_t) m], q, kPrototypeGainDb, fs);
-                a[(size_t) k][(size_t) m] = magnitudeDb (c, freqs[(size_t) k], fs) / kPrototypeGainDb;
+                const auto c = coeffs (m, kPrototypeGainDb);
+                a[(size_t) k][(size_t) m] = magnitudeDb (c, matchFrequency (k), fs) / kPrototypeGainDb;
             }
             for (int m = 0; m < n; ++m)
                 a[(size_t) k][(size_t) (n + m)] = (k == m) ? 1.0 : 0.0;
@@ -195,8 +252,9 @@ public:
         fs = sampleRate;
         designs[0].configure (10, fs);
         designs[1].configure (31, fs);
+        designs[2].configure (7, fs);
         states.assign ((size_t) std::max (1, numChannels), {});
-        active = pending = (initialBands == 31 ? 31 : 10);
+        active = pending = validBands (initialBands);
         smoothK = 1.0 - std::exp (-(double) kSubBlock / (0.015 * fs));        // ~15 ms
         outK    = 1.0 - std::exp (-1.0 / (0.015 * fs));
         cur.fill (0.0);
@@ -216,7 +274,7 @@ public:
     // Called every block with the current slider values
     void setTargets (int numBands, const double* sliderDb, bool precise)
     {
-        pending = (numBands == 31 ? 31 : 10);
+        pending = validBands (numBands);
 
         if (pending != active)
         {
@@ -236,7 +294,7 @@ public:
         cur = tgt;
         outGain = outTarget;
         for (int m = 0; m < active; ++m)
-            coeffs[(size_t) m] = peaking (design (active).frequency (m), design (active).getQ(), cur[(size_t) m], fs);
+            coeffs[(size_t) m] = design (active).coeffs (m, cur[(size_t) m]);
     }
 
     void process (float* const* data, int numChannels, int numSamples)
@@ -298,7 +356,15 @@ public:
     }
 
     int activeBands() const { return active; }
-    const Design& design (int numBands) const { return designs[numBands == 31 ? 1 : 0]; }
+    const Design& design (int numBands) const
+    {
+        switch (validBands (numBands))
+        {
+            case 31: return designs[1];
+            case 7:  return designs[2];
+            default: return designs[0];
+        }
+    }
 
 private:
     struct State
@@ -330,7 +396,7 @@ private:
             if (std::abs (t - c) < 0.02)
                 c = t;
 
-            coeffs[(size_t) m] = peaking (d.frequency (m), d.getQ(), c, fs);
+            coeffs[(size_t) m] = d.coeffs (m, c);
 
             if (c == 0.0) // filter is back at 0 dB: switch it off and clear its state
                 for (auto& ch : states)
@@ -344,7 +410,7 @@ private:
     double smoothK = 0.1, outK = 0.001;
     double outGain = 1.0, outTarget = 1.0;
 
-    std::array<Design, 2>                   designs;
+    std::array<Design, 3>                   designs;
     std::array<double, kMaxBands>           cur {}, tgt {};
     std::array<Coeffs, kMaxBands>           coeffs {};
     std::vector<std::array<State, kMaxBands>> states;

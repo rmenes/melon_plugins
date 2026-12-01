@@ -45,6 +45,7 @@ public:
     bool   isPrecise() const;
     double currentSampleRate() const { return lastSampleRate.load(); }
     void   readSliderValues (int numBands, double* out) const;
+    double outputGainDb (int numBands) const; // Output + GE-7 Level (7-band mode only)
 
     juce::AudioProcessorValueTreeState apvts;
     melon::PresetManager presets { *this, JucePlugin_Name }; // after apvts
@@ -57,6 +58,8 @@ private:
     std::atomic<float>* preciseParam = nullptr;
     std::atomic<float>* outputParam  = nullptr;
     std::atomic<float>* bypassParam  = nullptr;
+    std::atomic<float>* level7Param  = nullptr;
+    std::array<std::atomic<float>*, 7>  bands7 {};
     std::array<std::atomic<float>*, 10> bands10 {};
     std::array<std::atomic<float>*, 31> bands31 {};
 
