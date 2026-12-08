@@ -10,6 +10,8 @@ It does three jobs, all with **zero latency** (no lookahead, no FFT) and very li
 
 Built with [JUCE](https://juce.com). The same code produces **VST3** (Windows, Linux and Mac), **LV2** (Linux, Raspberry Pi) and a **Standalone** app.
 
+![Melon Cale-se](docs/screenshot.png)
+
 ```
 Guitar ─► Melon Cale-se ─► drive / amp sim / NAM ─► cab ─► effects
 ```

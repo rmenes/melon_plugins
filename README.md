@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.webp" alt="Melon Plugins: 21 guitar effects for your DAW, VST3, AU and LV2" width="100%">
+  <img src="docs/images/banner.webp" alt="Melon Plugins: 22 guitar effects for your DAW, VST3, AU and LV2" width="100%">
 </p>
 
 <p align="center">
@@ -119,6 +119,12 @@ on every push. Ready-made zips are on the Releases page.
 <tr>
 <td align="center"><sub><b>Melon GraphicEQ</b>: 7-band pedal-style EQ (the default)…</sub></td>
 <td align="center"><sub>…or 10 and 31 bands for the studio</sub></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><a href="plugins/CaleSe/README.md"><img src="plugins/CaleSe/docs/screenshot.png" alt="Melon Cale-se" width="50%"></a></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><sub><b>Melon Cale-se</b> 🆕: zero-latency DI de-noiser, first in the chain</sub></td>
 </tr>
 </table>
 

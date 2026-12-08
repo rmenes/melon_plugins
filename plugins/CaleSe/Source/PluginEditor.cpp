@@ -159,7 +159,7 @@ CaleSeEditor::CaleSeEditor (CaleSeProcessor& p) : EditorBase (p, "Cale-se")
     addKnob ("dehum", "Dehum", "Removes mains hum and pickup buzz (the Mains frequency and its harmonics) with narrow notches that leave the notes alone");
     addKnob ("denoise", "Denoise", "Turns down hiss on top as the notes fade, so chords keep their sustain without the fizz");
 
-    finishSetup (700, 420, 620, 400);
+    finishSetup (720, 460, 620, 400);
 }
 
 void CaleSeEditor::timerCallback()
