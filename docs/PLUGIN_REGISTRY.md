@@ -35,6 +35,7 @@ Every plugin needs **unique, permanent** identifiers. DAWs use them to recognise
 | Melon MultiMod | `MultiMod` | `Mmd1` | `https://github.com/melon-audio/melon-multimod` | 1.2.5 |
 | Melon Trem | `Trem` | `Trm1` | `https://github.com/melon-audio/melon-trem` | 1.2.5 |
 | Melon Monolithic Synthesis | `MonolithicSynthesis` | `Mns1` | `https://github.com/melon-audio/melon-monolithicsynthesis` | 1.2.5 |
+| Melon Cale-se | `CaleSe` | `Cls1` | `https://github.com/melon-audio/melon-calese` | 1.2.5 |
 
 ## Rules
 

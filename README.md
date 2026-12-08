@@ -13,7 +13,7 @@
 <p align="center">
   <b>A whole pedalboard of guitar and bass effects, free and open source.</b><br>
   Drives and fuzzes, neural amp captures and cabinets, modulation, delays, reverbs, EQs, pitch and synths:<br>
-  21 plugins with one look, one preset system and one version number, for every DAW on every desktop,<br>
+  22 plugins with one look, one preset system and one version number, for every DAW on every desktop,<br>
   and the same LV2s power the <a href="https://github.com/rmenes/melon_pedal">Melon Pedal</a> and
   <a href="https://github.com/rmenes/melon-studiofx">Melon StudioFX</a>.
 </p>
@@ -171,6 +171,7 @@ Click a picture, or a name below, for that plugin's full manual.
 | [**Melon Comp**](plugins/Comp/README.md) | Compressor Plus-style guitar compressor: Sustain, Level, Blend, Tone, Single Coil / Humbucker |
 | [**Melon Gates of Doom**](plugins/GatesOfDoom/README.md) | Pro-G-style gate / expander / ducker with lookahead and side-chain filters |
 | [**Melon Simple Gate**](plugins/SimpleGate/README.md) | Zuul+-style noise gate for guitar and bass: Threshold, Hold, Release, Guitar / Bass voicing |
+| [**Melon Cale-se**](plugins/CaleSe/README.md) | Zero-latency DI de-noiser, first in the chain: gate with Strength, Dehum (60 / 50 Hz), dynamic Denoise, Learn |
 | [**Melon GraphicEQ**](plugins/GraphicEQ/README.md) | Graphic EQ with 7 (GE-7 style), 10 or 31 bands |
 | [**Melon Pro EQ**](plugins/ProEQ/README.md) | Pro-Q-style 24-band parametric EQ: analyzer, dynamic EQ, Mid/Side, Linear Phase, slopes up to 96 dB/oct |
 | [**Melon Tuner**](plugins/Tuner/README.md) | Guitar and bass tuner: chromatic + 14 tunings, needle or strobe, adjustable A4, mute |

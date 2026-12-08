@@ -55,6 +55,20 @@ public:
         snapshot     = defaultValues();
     }
 
+    // A parameter that presets never save or change: a setting of the player's setup rather than
+    // of the sound (e.g. Melon Cale-se's mains frequency). Call before setFactoryPresets().
+    void keepOutOfPresets (const juce::String& id)
+    {
+        auto it = index.find (id);
+        if (it == index.end())
+            return;
+        params.erase (params.begin() + it->second);
+        index.clear();
+        for (size_t i = 0; i < params.size(); ++i)
+            index[params[i]->getParameterID()] = (int) i;
+        snapshot = defaultValues();
+    }
+
     void setFactoryPresets (std::vector<FactoryPreset> list)
     {
         factory.resize (1);
