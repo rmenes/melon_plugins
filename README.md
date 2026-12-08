@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="../../actions/workflows/build.yml"><img src="https://github.com/rmenes/melon_plugins/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/version-1.2.5-FF5D73" alt="Version 1.2.5"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/version-1.2.7-FF5D73" alt="Version 1.2.7"></a>
   <img src="https://img.shields.io/badge/formats-VST3_·_AU_·_LV2_·_Standalone-4CB35A" alt="VST3, AU, LV2 and Standalone">
   <img src="https://img.shields.io/badge/Windows_·_macOS_·_Linux_·_Raspberry_Pi-1E3A2B" alt="Windows, macOS, Linux and Raspberry Pi">
   <img src="https://img.shields.io/badge/built_with-JUCE_8-8A9A8E" alt="Built with JUCE 8">

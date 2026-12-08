@@ -1,25 +1,27 @@
-# Melon Plugins 1.2.5
+# Melon Plugins 1.2.7
 
 ## What's new
 
-### New plugin: Melon Monolithic Synthesis
-A monophonic guitar synthesizer in the vein of the Boss SY-200. Play your guitar normally: the plugin tracks each note you play and plays it on an analog-style synth. Bends, vibrato, slides, hammer-ons and pull-offs are all followed.
+### New plugin: Melon Cale-se
+A DI de-noiser for guitar and bass ("cale-se!" is Portuguese for "shut up!"). It goes **first in the chain, on the clean DI**, before your drive, amp sim, NAM model or reamp. There the gap between your playing and the noise is still wide, so hiss, hum and pickup buzz can be removed before the amp's gain makes them as loud as the notes.
 
-- **12 modes, 72 sounds:** LEAD, PAD, STRING, BELL, ORGAN, BASS, DUAL, SWEEP, NOISE, SFX, SEQ and ARPEGGIO, with 6 sounds each (Saw Lead, Warm Pad, FM Bell, Acid Bass, Sync Sweep…).
-- **Param 1 / 2 / 3:** three knobs whose job changes with the mode (Filter, Resonance and Glide on LEAD; Attack, Release and Filter on PAD…). At 50 % you hear the sound exactly as designed.
-- **Mix:** blends your dry guitar with the synth (equal-power, like the other Melon plugins), plus an **Effect** level for the synth.
-- **Pitch tracking:** about 10 ms on high notes and up to about 30 ms on the low E string. An octave lock keeps a ringing note from jumping octaves when its fundamental fades.
-- **SEQ and ARPEGGIO:** rhythmic filter sequences and arpeggios on the note you hold, synced to the host tempo (1/4 down to 1/32, with triplets).
-- **Extras:** Sensitivity, Octave (±2), Pitch Snap, and **MIDI In** to play the synth from a MIDI pickup or keyboard instead of the guitar.
-- **Display:** the note you're playing with its tuning in cents, an input meter with the trigger level, the 12 modes with the current one lit, and the SEQ/ARP steps as they play.
-- **Presets:** 10 factory presets (Saw Lead, Pad Under Guitar, Crystal Bells, Acid Sequence, Octave Arpeggio…) and the same preset menu as the rest of the series.
+- **Gate with Strength:** **Threshold**, **Strength** and **Release**. Strength sets how far the noise goes down between notes: 100 % is silence, lower values keep a quieter, natural floor (50 % = −45 dB).
+- **No stutter:** hysteresis, a short hold and a detector that follows notes down to a 7-string low B (and a 5-string bass), so decaying notes and chords fade out smoothly instead of chattering.
+- **Dehum:** removes mains hum and single-coil buzz with very narrow notches on 60 Hz (or 50 Hz) and its first 12 harmonics. In the tests the hum drops by more than 60 dB, while notes between the harmonics change by less than half a dB. Hum alone can no longer hold the gate open.
+- **Denoise:** turns down the hiss on top as notes fade, so chords keep their sustain without the fizz. Loud playing keeps all its top end. **Narrow** works above 5 kHz, **Wide** above 2 kHz.
+- **Learn:** mute the strings and click. Cale-se listens to 2 seconds of noise and sets the Threshold just above it.
+- **Mains:** choose 60 Hz (Brazil and the Americas) or 50 Hz (most of Europe, Asia and Africa). Presets never change it.
+- **Zero latency** (no lookahead, no FFT) and very light on CPU (about 1 % of one core in stereo with everything on), so it also runs on the Melon Pedal.
+- **Display:** an LED (green = playing, red = quiet, blue = learning), the input level against the threshold, and how much the gate and the hiss band are turning down.
+- **Presets:** 10 factory presets (High-Gain Rhythm, Djent Tight, Single Coil Buzz, Clean Hum Fix, Hum Only, Extreme Noise…) and the same preset menu as the rest of the series. Click Learn after loading one: every guitar has a different noise floor.
 
-It plays one note at a time: play single notes and mute the other strings. For a polyphonic, filter-based guitar synth, use Melon Guitar Synth.
+For a gate to use after your drive or amp, use Melon Simple Gate; for a full mixing gate, Melon Gates of Doom.
 
 ### Other changes
-- Every plugin now shows **v1.2.5** under its title.
+- **Melon GraphicEQ:** new **7-band GE-7** layout (100 Hz – 6.4 kHz, ±15 dB, Level slider), now the default for new instances. The 10- and 31-band layouts are unchanged.
+- Every plugin now shows **v1.2.7** under its title.
 
-**Your projects:** sessions and presets saved with 1.0.x, 1.1.0 or 1.2.0 – 1.2.4 open in 1.2.5 with the same settings.
+**Your projects:** sessions and presets saved with 1.0.x, 1.1.0 or 1.2.0 – 1.2.6 open in 1.2.7 with the same settings.
 
 ## Downloads
 
@@ -27,10 +29,10 @@ Pick the zip for your system under **Assets** below:
 
 | System | File | Formats |
 |---|---|---|
-| **Windows** (64-bit) | `Melon-Plugins-v1.2.5-Windows.zip` | VST3, Standalone |
-| **macOS** (Apple Silicon + Intel) | `Melon-Plugins-v1.2.5-macOS.zip` | VST3, AU, Standalone |
-| **Linux** (x86_64) | `Melon-Plugins-v1.2.5-Linux.zip` | LV2, VST3, Standalone |
-| **Linux arm64** (Raspberry Pi 4/5, 64-bit OS) | `Melon-Plugins-v1.2.5-Linux-arm64.zip` | LV2 |
+| **Windows** (64-bit) | `Melon-Plugins-v1.2.7-Windows.zip` | VST3, Standalone |
+| **macOS** (Apple Silicon + Intel) | `Melon-Plugins-v1.2.7-macOS.zip` | VST3, AU, Standalone |
+| **Linux** (x86_64) | `Melon-Plugins-v1.2.7-Linux.zip` | LV2, VST3, Standalone |
+| **Linux arm64** (Raspberry Pi 4/5, 64-bit OS) | `Melon-Plugins-v1.2.7-Linux-arm64.zip` | LV2 |
 
 Each zip has an `INSTALL.txt` with step-by-step instructions.
 
@@ -44,7 +46,7 @@ xattr -cr ~/Library/Audio/Plug-Ins/VST3/Melon*.vst3 ~/Library/Audio/Plug-Ins/Com
 
 | Plugin | What it is |
 |---|---|
-| **Melon GraphicEQ** | 10/31-band graphic equalizer |
+| **Melon GraphicEQ** | 7 (GE-7 style), 10 or 31-band graphic equalizer |
 | **Melon Chorus** | Stereo guitar chorus |
 | **Melon Flanger** | MXR M117R-style flanger |
 | **Melon Guitar Synth** | EHX Micro Synthesizer-style guitar synth |
@@ -64,4 +66,5 @@ xattr -cr ~/Library/Audio/Plug-Ins/VST3/Melon*.vst3 ~/Library/Audio/Plug-Ins/Com
 | **Melon Cab** | Cabinet IR loader (mono/stereo) with Low Cut, High Cut and Mix, zero latency |
 | **Melon MultiMod** | Mobius-style multi-machine modulation: 12 machines, sync, tap and LFO wave |
 | **Melon Trem** | TR-2-style tremolo: Rate, Wave (triangle to square), Depth, sync, tap and stereo pan |
-| **Melon Monolithic Synthesis** 🆕 | SY-200-style mono guitar synth: 12 modes × 6 sounds, 3 Params per mode, Mix, SEQ/ARP sync and MIDI In |
+| **Melon Monolithic Synthesis** | SY-200-style mono guitar synth: 12 modes × 6 sounds, 3 Params per mode, Mix, SEQ/ARP sync and MIDI In |
+| **Melon Cale-se** 🆕 | Zero-latency DI de-noiser: gate with Strength, Dehum (60 / 50 Hz), dynamic Denoise and Learn |
