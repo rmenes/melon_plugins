@@ -170,8 +170,8 @@ void CabProcessor::startIrLoad (const juce::File& file)
         // instead of JUCE's energy normalization. Then JUCE trims silence at the start and end and resamples
         // to the session rate. Resampling to a higher rate adds samples (and in-band gain) in proportion, so the
         // scale is worked out for the session rate. At most 10 s of IR is read.
-        const int len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 10.0));
-        juce::AudioBuffer<float> ir ((int) juce::jmin (2u, reader->numChannels), len);
+        const int len = (int) std::min<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 10.0));
+        juce::AudioBuffer<float> ir (reader->numChannels >= 2 ? 2 : 1, len);
         reader->read (&ir, 0, len, 0, true, ir.getNumChannels() > 1);
         const double host  = sampleRateForDisplay();
         const double scale = cab::unityGain (ir.getArrayOfReadPointers(), ir.getNumChannels(), len, reader->sampleRate)
