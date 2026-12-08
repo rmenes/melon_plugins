@@ -12,7 +12,7 @@
 
 <p align="center">
   <b>A whole pedalboard of guitar and bass effects, free and open source.</b><br>
-  Drives and fuzzes, neural amp captures and cabinets, modulation, delays, reverbs, EQs, pitch and synths:<br>
+  Drives and fuzzes, neural amp captures and cabinets, modulation, delays, reverbs, EQs, noise removal, pitch and synths:<br>
   22 plugins with one look, one preset system and one version number, for every DAW on every desktop,<br>
   and the same LV2s power the <a href="https://github.com/rmenes/melon_pedal">Melon Pedal</a> and
   <a href="https://github.com/rmenes/melon-studiofx">Melon StudioFX</a>.
@@ -30,7 +30,7 @@
 <tr>
 <td width="50%" valign="top">
 
-**21 effects, one family**<br>
+**22 effects, one family**<br>
 Every plugin shares the same dark Melon look, the same header with Bypass and Output, and the same
 knobs, so once you know one, you know them all.
 
