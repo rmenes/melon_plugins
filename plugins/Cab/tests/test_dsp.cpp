@@ -58,6 +58,32 @@ int main()
         check (silent, "The right channel does not hear the left channel's filter state");
     }
 
+    // --- IR level: unity mean power over 100 Hz - 5 kHz --------------------------------------
+    {
+        const double fs = 48000.0;
+        std::vector<float> unit (4800, 0.0f), quiet (4800, 0.0f);
+        unit[0]  = 1.0f;   // a perfect impulse: 0 dB everywhere
+        quiet[0] = 0.25f;  // the same at -12 dB
+        const float* u[1] = { unit.data() };
+        const float* q[1] = { quiet.data() };
+        check (std::abs (cab::unityGain (u, 1, 4800, fs) - 1.0) < 1e-6, "Unit impulse: gain 1");
+        check (std::abs (cab::unityGain (q, 1, 4800, fs) - 4.0) < 1e-6, "Impulse at -12 dB: gain 4 (+12 dB)");
+
+        // a cab-like IR (decaying resonance): after scaling, the band's mean power is 0 dB
+        std::vector<float> ir (24000);
+        for (int n = 0; n < (int) ir.size(); ++n)
+            ir[(size_t) n] = (float) (0.05 * std::exp (-n / 900.0) * std::sin (melon::kTwoPi * 1200.0 * n / fs));
+        const float* c[1] = { ir.data() };
+        const double g = cab::unityGain (c, 1, (int) ir.size(), fs);
+        for (auto& v : ir)
+            v = (float) (v * g);
+        check (std::abs (cab::bandPower (ir.data(), (int) ir.size(), fs) - 1.0) < 1e-3, "Scaled IR: 0 dB mean power in the band");
+
+        std::vector<float> silence (100, 0.0f);
+        const float* z[1] = { silence.data() };
+        check (cab::unityGain (z, 1, 100, fs) == 1.0, "Silent IR: left alone");
+    }
+
     std::printf (failures == 0 ? "All tests passed\n" : "%d test(s) failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

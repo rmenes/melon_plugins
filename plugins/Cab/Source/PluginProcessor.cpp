@@ -166,15 +166,26 @@ void CabProcessor::startIrLoad (const juce::File& file)
     else
     {
         const bool stereo = reader->numChannels >= 2;
-        // Trims silence at the start and end, normalizes, and resamples to the session rate
-        convolution.loadImpulseResponse (file, stereo ? juce::dsp::Convolution::Stereo::yes : juce::dsp::Convolution::Stereo::no,
-                                         juce::dsp::Convolution::Trim::yes, 0, juce::dsp::Convolution::Normalise::yes);
+        // Unity in-band gain (CabDsp.h): the IR is scaled so its mean power response over 100 Hz - 5 kHz is 0 dB,
+        // instead of JUCE's energy normalization. Then JUCE trims silence at the start and end and resamples
+        // to the session rate. Resampling to a higher rate adds samples (and in-band gain) in proportion, so the
+        // scale is worked out for the session rate. At most 10 s of IR is read.
+        const int len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 10.0));
+        juce::AudioBuffer<float> ir ((int) juce::jmin (2u, reader->numChannels), len);
+        reader->read (&ir, 0, len, 0, true, ir.getNumChannels() > 1);
+        const double host  = sampleRateForDisplay();
+        const double scale = cab::unityGain (ir.getArrayOfReadPointers(), ir.getNumChannels(), len, reader->sampleRate)
+                             * (host > 1000.0 ? reader->sampleRate / host : 1.0);
+        ir.applyGain ((float) scale);
+        convolution.loadImpulseResponse (std::move (ir), reader->sampleRate,
+                                         stereo ? juce::dsp::Convolution::Stereo::yes : juce::dsp::Convolution::Stereo::no,
+                                         juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
         irStereo = stereo;
         irActive = true;
         st.info  = juce::String (stereo ? "Stereo" : "Mono") + " IR, " + juce::String (reader->lengthInSamples * 1000.0 / reader->sampleRate, 0)
                   + " ms, " + rateText (reader->sampleRate);
-        const double host = sampleRateForDisplay();
-        if (std::abs (reader->sampleRate - host) > 1.0)
+        st.info << ", level " << (scale >= 1.0 ? "+" : "") << juce::String (juce::Decibels::gainToDecibels (scale), 1) << " dB";
+        if (host > 1000.0 && std::abs (reader->sampleRate - host) > 1.0)
             st.info << " (resampled, the session runs at " << rateText (host) << ")";
     }
 
