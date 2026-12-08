@@ -60,7 +60,10 @@ std::unique_ptr<LoadedModel> LoadedModel::load (const std::string& utf8Path, dou
     // The engine reads the rate from the file (48 kHz when the file has none)
     const double reported = (double) m->model->GetSampleRate();
     m->modelRate = reported > 1000.0 ? reported : (rate > 1000.0 ? rate : 48000.0);
-    m->normDb    = (float) m->model->GetRecommendedOutputDBAdjustment();
+    m->normDb    = clampNormalizeDb ((float) m->model->GetRecommendedOutputDBAdjustment());
+    // GetMetadata() holds the JSON text of each metadata value ("" when the file has none)
+    m->inDbu  = parseLevel (m->model->GetMetadata ("input_level_dbu"));
+    m->outDbu = parseLevel (m->model->GetMetadata ("output_level_dbu"));
     return m;
 }
 

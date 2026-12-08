@@ -58,6 +58,10 @@ private:
     float modelSize() const { return flag ("size") ? 0.0f : 1.0f; }
     void  applyModelSize();
 
+    // Gain staging (NamLevels.h): dB before / after the model for the loaded model's calibration data
+    float inputCalibrationDb() const;
+    float modelOutputDb (float normalizeDb) const;
+
     // Any thread: the parts of loadModel / clearModel that don't touch lastModelFolder
     void startModelLoad (const juce::File& file);
     void unloadModel (const juce::String& message, bool updateLatencyNow);
@@ -65,6 +69,8 @@ private:
     juce::SpinLock                     modelLock; // swap between the loader thread and the audio thread
     std::unique_ptr<mnam::LoadedModel> model;
     std::atomic<bool>                  modelResampling { false };
+    // Calibration data of the model in use (NaN = none), set when a model is swapped in or out
+    std::atomic<float>                 modelInDbu { mnam::noLevel() }, modelOutDbu { mnam::noLevel() };
 
     mutable juce::CriticalSection statusLock;
     melon::LoadedFile             status; // guarded by statusLock

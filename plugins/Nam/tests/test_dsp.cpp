@@ -1,6 +1,7 @@
 // DSP test for Melon NAM (does not need JUCE or the neural engine):
 //   g++ -std=c++17 -O2 -ISource -I../../shared tests/test_dsp.cpp -o test_dsp
 #include "NamDsp.h"
+#include "NamLevels.h"
 #include "Resampler.h"
 #include <cstdio>
 #include <vector>
@@ -101,6 +102,28 @@ int main()
         for (size_t i = 4000; i < sig.size(); ++i)
             err = std::max (err, (double) std::abs (sig[i] - ref[i - (size_t) lat]));
         check (lat > 0 && err < 0.01, "Resampling round trip keeps the signal (with the reported latency)");
+    }
+
+    // --- gain staging (NamLevels.h) -------------------------------------------------------
+    {
+        using namespace mnam;
+        check (! hasLevel (parseLevel ("")) && ! hasLevel (parseLevel ("null")) && ! hasLevel (parseLevel ("\"abc\"")),
+               "No calibration data: no level");
+        check (std::abs (parseLevel ("8.2") - 8.2f) < 1e-5f && std::abs (parseLevel ("-3") + 3.0f) < 1e-5f,
+               "Metadata text -> dBu");
+        check (std::abs (inputCalibrationDb (true, 2.2f, 8.2f) + 6.0f) < 1e-5f,
+               "Input calibration: +2.2 dBu interface, capture at 8.2 dBu -> -6 dB");
+        check (inputCalibrationDb (true, 2.2f, noLevel()) == 0.0f && inputCalibrationDb (false, 2.2f, 8.2f) == 0.0f,
+               "Input calibration: unity without data or when off");
+        check (outputLevelDb (false, true, 12.0f, noLevel(), -20.0f) == -12.0f
+                   && outputLevelDb (false, true, 12.0f, noLevel(), 15.0f) == 12.0f
+                   && outputLevelDb (false, true, 12.0f, noLevel(), -4.5f) == -4.5f,
+               "Normalize is clamped to +-12 dB");
+        check (outputLevelDb (false, false, 12.0f, 4.0f, -4.5f) == 0.0f, "Normalize off: unity");
+        check (std::abs (outputLevelDb (true, true, 2.2f, 7.0f, -4.5f) - 4.8f) < 1e-5f,
+               "Calibrated hand-off: output_level_dbu - interface level, instead of normalizing");
+        check (outputLevelDb (true, true, 2.2f, noLevel(), -4.5f) == -4.5f,
+               "Calibrated hand-off without output data: normalizes as usual");
     }
 
     std::printf (failures == 0 ? "All tests passed\n" : "%d test(s) failed\n", failures);

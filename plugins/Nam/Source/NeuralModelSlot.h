@@ -5,6 +5,7 @@
 // Plain C++ (no JUCE). The NeuralAudio headers are only included in the .cpp.
 #pragma once
 
+#include "NamLevels.h"
 #include "Resampler.h"
 #include <memory>
 #include <string>
@@ -37,8 +38,13 @@ public:
     bool   isResampling() const { return resampler.isResampling(); }
     double modelSampleRate() const { return modelRate; }
 
-    // Output level change (dB) that brings the model to a standard loudness (0 if the file has no loudness data)
+    // Output level change (dB) that brings the model to a standard loudness (0 if the file has no loudness data),
+    // clamped to +-12 dB (NamLevels.h)
     float normalizeDb() const { return normDb; }
+
+    // Calibration data of the capture (NaN when the file has none): dBu at the gear's input / output for 0 dBFS
+    float inputLevelDbu() const { return inDbu; }
+    float outputLevelDbu() const { return outDbu; }
 
     // NAM A2 "slimmable" models (architecture SlimmableContainer) hold several sizes of the same capture,
     // e.g. a light 3-channel WaveNet and a full 8-channel one. hasSizes() is false for other models.
@@ -59,6 +65,8 @@ private:
     ResampledProcessor        resampler;
     double                    modelRate = 48000.0;
     float                     normDb    = 0.0f;
+    float                     inDbu     = noLevel();
+    float                     outDbu    = noLevel();
 };
 
 } // namespace mnam
