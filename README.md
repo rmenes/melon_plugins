@@ -18,6 +18,13 @@
   <a href="https://github.com/rmenes/melon-studiofx">Melon StudioFX</a>.
 </p>
 
+<p align="center">
+  <a href="https://www.tone3000.com"><img src="branding/tone3000/tone3000-logo.png" alt="TONE3000" height="32"></a><br>
+  <b>Integrated with <a href="https://www.tone3000.com">TONE3000</a>:</b> sign in from Melon Rack to browse a huge community library of<br>
+  Neural Amp Modeler (NAM) captures and IRs of real analog gear and load them straight into your rig,<br>
+  and the Melon Pedal app sends the tones you pick right to the pedal.
+</p>
+
 <br>
 
 <p align="center">
