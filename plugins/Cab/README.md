@@ -13,7 +13,7 @@ Input -> IR (convolution) -> Low Cut / High Cut -> Mix with the dry signal -> Ou
 - **Mono source** (mono track, or the Melon Pedal) with a mono IR: one convolution, the result on both outputs. This is the lightest setting.
 - **Stereo source:** each side goes through the IR. A **stereo IR** gives the left and right sides their own channel.
 
-Zero latency. The IR is trimmed (silence at the start and end), normalized to a standard level and resampled to the session rate automatically.
+Zero latency. The IR is trimmed (silence at the start and end), brought to **unity in-band gain** and resampled to the session rate automatically. Unity in-band gain: the IR is scaled so its mean power response over 100 Hz – 5 kHz (log-spaced) is 0 dB, so a preset with a cab sits at the same level as the same preset without it, whatever the IR's own level or length (before 2026-12, JUCE's energy normalization made long IRs quieter). The status line shows the level change applied.
 
 ## IR File Loader
 

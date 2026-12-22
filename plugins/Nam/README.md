@@ -59,8 +59,11 @@ Hosts without a plugin window, like the Melon Pedal (mod-host), choose the model
 | **Middle** | 0 – 10 | 5 (flat) | Mid band at 425 Hz, ±15 dB (narrower when cutting). |
 | **Treble** | 0 – 10 | 5 (flat) | High shelf at 1.8 kHz, ±10 dB. |
 | **EQ** | on / off | on | Turns Bass / Middle / Treble on and off. |
-| **Normalize** | on / off | on | Uses the loudness data stored in the `.nam` file to bring every model to the same level. |
+| **Normalize** | on / off | on | Uses the loudness data stored in the `.nam` file to bring every model to the same level (−18 dB). The correction never goes past ±12 dB; models without loudness data stay at unity. |
 | **Model Size** | Full / Light | Full | NAM A2 models (architecture `SlimmableContainer`) store a full and a light network of the same capture. **Light** runs the small one and needs much less CPU (useful on the Melon Pedal). Other models ignore it. The loader shows "sizes: Full / Light" when a model has them. |
+| **Input Calibration** | on / off | off | Captures with calibration data store `input_level_dbu`, the level at the gear's input that the recording interface read as 0 dBFS. When on, the model gets **Interface Level − input_level_dbu** dB more input, so it reacts like the real gear. Models without the data stay at unity. The loader shows "calibrated: in … dBu". |
+| **Interface Level** | −20 – +30 dBu | 12 dBu | Your interface's input level for 0 dBFS (on the Melon Pedal: set by the pedal from its audio interface, `INPUT_DBU`). |
+| **Calibrated Out** | on / off | off | For a capture that feeds another capture (drive into amp): when the model stores `output_level_dbu`, its output is scaled by **output_level_dbu − Interface Level** dB instead of Normalize, so the next capture is pushed as hard as the real pedal pushed the real amp. The Melon Pedal switches it on by itself for a NAM block followed by another NAM block. |
 
 The header has the series' standard **Bypass** (latency-compensated crossfade) and **Output** gain.
 

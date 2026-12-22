@@ -68,6 +68,11 @@ melon::params::Layout NamProcessor::createParameterLayout()
     // NAM A2 (slimmable) models only: Light runs the small network stored in the same file (much less CPU)
     addChoice (l, "size", "Model Size", { "Full", "Light" }, 0);
     melon::LibrarySelector::addParameter (l, "model_index", "Library Model"); // -1 = none; see MelonLibrary.h
+    // Gain staging (NamLevels.h). The Melon Pedal sets these itself: Interface Level from its audio interface,
+    // Calibrated Out on a NAM block that feeds another NAM block.
+    addBool (l, "in_cal", "Input Calibration", false);
+    addFloat (l, "in_dbu", "Interface Level", -20.0f, 30.0f, mnam::kDefaultInterfaceDbu, "dBu", 1);
+    addBool (l, "handoff", "Calibrated Out", false);
 
     addOutputAndBypass (l);
     return l;
@@ -95,12 +100,12 @@ void NamProcessor::prepareDsp (double sampleRate, int maxBlock, int)
 
     for (auto* s : { &inputGain, &modelGain, &outputGain, &wetMix })
         s->prepare (sampleRate, 15.0);
-    inputGain.setTarget (melon::dbToGain (value ("input")));
+    inputGain.setTarget (melon::dbToGain (value ("input") + inputCalibrationDb()));
     outputGain.setTarget (melon::dbToGain (value ("output")));
     wetMix.setTarget (flag ("bypass") ? 0.0 : 1.0);
     {
         const juce::SpinLock::ScopedLockType sl (modelLock);
-        modelGain.setTarget (model != nullptr && flag ("normalize") ? melon::dbToGain (model->normalizeDb()) : 1.0);
+        modelGain.setTarget (model != nullptr ? melon::dbToGain (modelOutputDb (model->normalizeDb())) : 1.0);
         if (model != nullptr)
             model->prepare (sampleRate, maxBlockSize);
     }
@@ -147,7 +152,7 @@ void NamProcessor::processChunk (float* const* data, int numChannels, int offset
     dryDelay[1].process (dryR.data(), n);
 
     // --- input (left channel: the guitar) ----------------------------------------------
-    inputGain.setTarget (melon::dbToGain (value ("input")));
+    inputGain.setTarget (melon::dbToGain (value ("input") + inputCalibrationDb()));
     float* x = mono.data();
     for (int i = 0; i < n; ++i)
         x[i] = L[i] * (float) inputGain.next();
@@ -168,7 +173,7 @@ void NamProcessor::processChunk (float* const* data, int numChannels, int offset
         const juce::SpinLock::ScopedTryLockType tl (modelLock);
         if (tl.isLocked() && model != nullptr)
         {
-            modelGain.setTarget (flag ("normalize") ? melon::dbToGain (model->normalizeDb()) : 1.0);
+            modelGain.setTarget (melon::dbToGain (modelOutputDb (model->normalizeDb())));
             model->process (x, n);
             for (int i = 0; i < n; ++i)
                 x[i] *= (float) modelGain.next();
@@ -246,6 +251,10 @@ void NamProcessor::startModelLoad (const juce::File& file)
                     info << "  |  sizes: Full / Light";
                 if (m->normalizeDb() != 0.0f)
                     info << "  |  loudness data: " << (m->normalizeDb() > 0.0f ? "+" : "") << juce::String (m->normalizeDb(), 1) << " dB";
+                if (mnam::hasLevel (m->inputLevelDbu()))
+                    info << "  |  calibrated: in " << juce::String (m->inputLevelDbu(), 1) << " dBu";
+                if (mnam::hasLevel (m->outputLevelDbu()))
+                    info << ", out " << juce::String (m->outputLevelDbu(), 1) << " dBu";
             }
         }
 
@@ -261,6 +270,8 @@ void NamProcessor::startModelLoad (const juce::File& file)
             if (m != nullptr)
             {
                 m->setSize (modelSize()); // "size" may have changed while loading (no-op otherwise)
+                modelInDbu  = m->inputLevelDbu();
+                modelOutDbu = m->outputLevelDbu();
                 const juce::SpinLock::ScopedLockType lock (modelLock);
                 std::swap (model, m);
             }
@@ -275,6 +286,16 @@ void NamProcessor::startModelLoad (const juce::File& file)
 }
 
 void NamProcessor::clearModel() { unloadModel ({}, true); }
+
+float NamProcessor::inputCalibrationDb() const
+{
+    return mnam::inputCalibrationDb (flag ("in_cal"), value ("in_dbu"), modelInDbu.load());
+}
+
+float NamProcessor::modelOutputDb (float normalizeDb) const
+{
+    return mnam::outputLevelDb (flag ("handoff"), flag ("normalize"), value ("in_dbu"), modelOutDbu.load(), normalizeDb);
+}
 
 void NamProcessor::parameterChanged (const juce::String&, float)
 {
@@ -300,6 +321,8 @@ void NamProcessor::unloadModel (const juce::String& message, bool updateLatencyN
         status = {};
         if (message.isNotEmpty())
             status = { juce::File(), message, false, true };
+        modelInDbu  = mnam::noLevel();
+        modelOutDbu = mnam::noLevel();
         const juce::SpinLock::ScopedLockType lock (modelLock);
         std::swap (model, old);
     }
