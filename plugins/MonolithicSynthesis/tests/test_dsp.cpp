@@ -422,12 +422,190 @@ static void testMidiInput()
     CHECK (! eng.isNoteActive(), "MIDI note-off ignored");
 }
 
-static void testCpu()
+// ---------------------------------------------------------------- MIDI out
+struct OutEvent { double t; int status, note; double bend; int velocity; };
+
+static double secondsOf (size_t samples) { return (double) samples / SR; }
+
+// Runs a guitar signal through the engine like the plugin does and collects the MIDI it sends.
+// `change` (optional) may change the parameters before each block.
+template <typename Change>
+static std::vector<OutEvent> collectMidi (const std::vector<float>& x, EngineParams p, Change change)
 {
-    std::printf ("== CPU\n");
+    MonolithicEngine e; e.prepare (SR);
+    std::vector<OutEvent> events;
+    std::vector<float> l (256), r (256);
+    double bend = 0;
+    for (size_t i = 0; i < x.size(); i += 256)
+    {
+        change (p, secondsOf (i));
+        e.setParams (p);
+        const int n = (int) std::min<size_t> (256, x.size() - i);
+        e.process (x.data() + i, l.data(), r.data(), n);
+        const auto& out = e.getMidiOut();
+        int lastTime = 0;
+        for (int k = 0; k < out.size(); ++k)
+        {
+            const auto& m = out[k];
+            CHECK (m.time >= lastTime && m.time < n, "MIDI message at sample %d of a %d-sample block", m.time, n);
+            lastTime = m.time;
+            if (m.bytes[0] == 0xE0) bend = ((m.bytes[1] | (m.bytes[2] << 7)) - 8192) / 8192.0 * 2.0;
+            events.push_back ({ secondsOf (i + (size_t) m.time), m.bytes[0], m.bytes[0] == 0xE0 ? -1 : m.bytes[1], bend, m.bytes[2] });
+        }
+        e.clearMidiOut();
+    }
+    return events;
+}
+
+static std::vector<OutEvent> collectMidi (const std::vector<float>& x, const EngineParams& p)
+{
+    return collectMidi (x, p, [] (EngineParams&, double) {});
+}
+
+// Never two notes at once, every note ends, and the bend ends in the centre
+static std::vector<OutEvent> checkedNotes (const std::vector<OutEvent>& events, const char* what)
+{
+    std::vector<OutEvent> notes;
+    int on = -1;
+    double bend = 0;
+    for (const auto& e : events)
+    {
+        bend = e.bend;
+        if (e.status == 0x90) { CHECK (on < 0, "%s: note %d starts while %d is on", what, e.note, on); on = e.note; notes.push_back (e); }
+        if (e.status == 0x80) { CHECK (on == e.note, "%s: note-off %d, but %d is on", what, e.note, on); on = -1; }
+    }
+    CHECK (on < 0, "%s: note %d hangs", what, on);
+    CHECK (bend == 0, "%s: the bend ends at %.2f", what, bend);
+    return notes;
+}
+
+static void testMidiOut()
+{
+    std::printf ("== MIDI output\n");
+    EngineParams p;
+
+    // separate notes, two of them the same note picked twice
+    const std::vector<Pluck> phrase { { 0.10, 52, 0.30f, 0.45 }, { 0.60, 55, 0.10f, 0.45 }, { 1.10, 64, 0.30f, 0.45 }, { 1.60, 64, 0.30f, 0.45 } };
+    const auto guitar = renderGuitar (phrase, 2.6, 7);
+    CHECK (collectMidi (guitar, p).empty(), "MIDI sent while MIDI Out is off");
+    for (int mode : { (int) MidiNoteOut::Notes, (int) MidiNoteOut::NotesAndBend })
+    {
+        p.midiOut = mode;
+        const auto notes = checkedNotes (collectMidi (guitar, p), "phrase");
+        std::printf ("  mode %d:", mode);
+        for (const auto& n : notes) std::printf ("  %d (velocity %d, %+.0f ms)", n.note, n.velocity, (n.t - phrase[std::min<size_t> ((size_t) (&n - notes.data()), 3)].start) * 1000.0);
+        std::printf ("\n");
+        CHECK (notes.size() == phrase.size(), "%d notes sent, %d played", (int) notes.size(), (int) phrase.size());
+        for (size_t i = 0; i < std::min (notes.size(), phrase.size()); ++i)
+        {
+            CHECK (notes[i].note == (int) phrase[i].midi, "note %d sent as %d", (int) phrase[i].midi, notes[i].note);
+            CHECK (notes[i].t - phrase[i].start < 0.045, "note %d sent after %.0f ms", notes[i].note, (notes[i].t - phrase[i].start) * 1000.0);
+        }
+        if (notes.size() == 4) CHECK (notes[1].velocity < notes[0].velocity, "a soft note isn't softer (%d, %d)", notes[1].velocity, notes[0].velocity);
+    }
+
+    // the Octave control also moves the notes that are sent
+    p.octaveShift = -1;
+    const auto low = checkedNotes (collectMidi (guitar, p), "octave");
+    CHECK (! low.empty() && low[0].note == 40, "Octave -1: first note %d, expected 40", low.empty() ? -1 : low[0].note);
+    p.octaveShift = 0;
+
+    // Effect Level goes out as MIDI volume, with every note; at 0 dB nothing is sent
+    for (float db : { 0.0f, -12.0f })
+    {
+        p.effectLevelDb = db;
+        int sent = 0, value = -1;
+        for (const auto& e : collectMidi (guitar, p)) if (e.status == 0xB0) { ++sent; value = e.velocity; CHECK (e.note == 7, "CC %d sent", e.note); }
+        std::printf ("  effect %.0f dB: %d volume messages, value %d\n", db, sent, value);
+        CHECK (db == 0.0f ? sent == 0 : sent == 4 && value == 50, "volume at %.0f dB: %d messages, value %d", db, sent, value);
+    }
+    p.effectLevelDb = 0.0f;
+
+    // a whole-tone bend: one note with pitch bend, or new notes in semitones
+    std::vector<float> bent ((size_t) (1.5 * SR), 0.0f);
+    addSegment (bent, 0.2, 0.9, 67, 69, 0.45, 0.25f);
+    p.midiOut = MidiNoteOut::NotesAndBend;
+    const auto events = collectMidi (bent, p);
+    auto notes = checkedNotes (events, "bend");
+    double last = 0;
+    for (const auto& e : events) if (e.t < 1.0) last = e.bend;
+    std::printf ("  bend 67 -> 69: %d note(s), bend at the top %.2f semitones, %d messages\n", (int) notes.size(), last, (int) events.size());
+    CHECK (notes.size() == 1 && notes[0].note == 67 && std::fabs (last - 2.0) < 0.15, "a bend isn't one bent note (%d notes, %.2f)", (int) notes.size(), last);
+    p.midiOut = MidiNoteOut::Notes;
+    notes = checkedNotes (collectMidi (bent, p), "bend in semitones");
+    CHECK (notes.size() == 3 && notes[2].note == 69, "a bend in semitones gives %d notes", (int) notes.size());
+
+    // a pull-off is a new note in both modes
+    std::vector<float> pull ((size_t) (1.6 * SR), 0.0f);
+    addSegment (pull, 0.2, 0.5, 64, 64, 0, 0.25f);
+    addSegment (pull, 0.7, 0.6, 62, 62, 0, 0.25f);
+    p.midiOut = MidiNoteOut::NotesAndBend;
+    notes = checkedNotes (collectMidi (pull, p), "pull-off");
+    CHECK (notes.size() == 2 && notes[1].note == 62, "a pull-off gives %d notes", (int) notes.size());
+
+    // switched off, or to MIDI In, while a note rings: the note is ended at once
+    for (bool midiIn : { false, true })
+    {
+        const auto ev = collectMidi (bent, p, [midiIn] (EngineParams& q, double t)
+                                     { if (t > 0.7) { if (midiIn) q.midiInput = true; else q.midiOut = MidiNoteOut::Off; } });
+        checkedNotes (ev, midiIn ? "to MIDI In" : "switched off");
+        CHECK (! ev.empty() && ev.back().t < 0.72, "the note isn't ended at the switch");
+    }
+
+    // nobody collects the messages: no overflow, and nothing breaks
+    MonolithicEngine e; e.prepare (SR); e.setParams (p);
+    std::vector<float> l (bent.size()), r (bent.size());
+    for (int i = 0; i < 20; ++i) e.process (bent.data(), l.data(), r.data(), (int) bent.size());
+    CHECK (e.getMidiOut().size() <= 512, "message list overflow");
+    std::printf ("\n");
+}
+
+static void testCutAndInternalSynth()
+{
+    std::printf ("== Cut Guitar and Internal Synth\n");
+    // the synth plays an unrelated MIDI note (like in testMix), so guitar and synth can be told apart
+    const auto guitar = renderGuitar ({ { 0.1, 57, 0.3f, 0.8 } }, 1.2, 5);
+    for (bool cut : { false, true })
+        for (bool synth : { true, false })
+        {
+            MonolithicEngine e; e.prepare (SR); EngineParams p;
+            p.mix = 0.5f; p.midiInput = true; p.cutGuitar = cut; p.internalSynth = synth; e.setParams (p);
+            e.midiNoteOn (91, 0.8f);
+            std::vector<float> l (guitar.size()), r (guitar.size());
+            for (size_t i = 0; i < guitar.size(); i += 128)
+                e.process (guitar.data() + i, l.data() + i, r.data() + i, (int) std::min<size_t> (128, guitar.size() - i));
+            double corr = 0, dryE = 0, rest = 0;
+            const size_t from = (size_t) (0.4 * SR);
+            for (size_t i = from; i < guitar.size(); ++i) { corr += l[i] * guitar[i]; dryE += guitar[i] * guitar[i]; }
+            const double dry = corr / dryE;
+            for (size_t i = from; i < guitar.size(); ++i) rest += std::pow (l[i] - dry * guitar[i], 2.0);
+            rest = std::sqrt (rest / (double) (guitar.size() - from));
+            const double expected = cut ? 0.0 : synth ? std::sqrt (0.5) : 1.0;
+            std::printf ("  cut %-3s  internal synth %-3s: guitar gain %.3f, synth level %.4f\n", cut ? "on" : "off", synth ? "on" : "off", dry, rest);
+            CHECK (std::fabs (dry - expected) < 0.03, "guitar gain %.3f, expected %.3f", dry, expected);
+            CHECK (synth ? rest > 0.01 : rest < 1.0e-5, "synth level %.5f", rest);
+        }
+
+    // switched back on while a note is held: it plays again
+    MonolithicEngine e; e.prepare (SR); EngineParams p; p.midiInput = true; p.internalSynth = false; e.setParams (p);
+    std::vector<float> silence (48000, 0.0f), l (48000), r (48000);
+    e.midiNoteOn (60, 0.8f);
+    e.process (silence.data(), l.data(), r.data(), 48000);
+    p.internalSynth = true; e.setParams (p);
+    e.process (silence.data(), l.data(), r.data(), 48000);
+    float peak = 0; for (float v : l) peak = std::max (peak, std::fabs (v));
+    CHECK (peak > 0.05f, "the held note doesn't come back (peak %.3f)", peak);
+    std::printf ("\n");
+}
+
+static void testCpu (bool internalSynth)
+{
+    std::printf (internalSynth ? "== CPU\n" : "== CPU, internal synth off, MIDI out on\n");
     auto guitar = renderGuitar (demoPhrase(), 7.0, 3);
     MonolithicEngine eng; eng.prepare (SR);
-    EngineParams p; p.mode = Pad; eng.setParams (p);
+    EngineParams p; p.mode = Pad;
+    p.internalSynth = internalSynth; p.midiOut = internalSynth ? (int) MidiNoteOut::Off : (int) MidiNoteOut::NotesAndBend;
+    eng.setParams (p);
     std::vector<float> l (guitar.size()), r (guitar.size());
     const auto t0 = std::chrono::steady_clock::now();
     for (int rep = 0; rep < 5; ++rep)
@@ -452,8 +630,11 @@ int main (int argc, char** argv)
     testLegato();
     testMix();
     testMidiInput();
+    testMidiOut();
+    testCutAndInternalSynth();
     testAllSoundsAndRender (outDir, render);
-    testCpu();
+    testCpu (true);
+    testCpu (false);
     std::printf (failures == 0 ? "ALL TESTS PASSED\n" : "%d FAILURE(S)\n", failures);
     return failures == 0 ? 0 : 1;
 }

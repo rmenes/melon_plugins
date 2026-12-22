@@ -209,9 +209,17 @@ public:
         if (! rowItems.empty())
         {
             area.removeFromBottom (8);
-            auto row = area.removeFromBottom (30);
+            const int breaks = (int) std::count_if (rowItems.begin(), rowItems.end(), [] (const RowItem& i) { return i.comp == nullptr; });
+            auto rowArea = area.removeFromBottom (30 + breaks * kRowPitch);
+            auto row     = rowArea.removeFromTop (30);
             for (auto& item : rowItems)
             {
+                if (item.comp == nullptr) // addRowBreak()
+                {
+                    rowArea.removeFromTop (kRowPitch - 30);
+                    row = rowArea.removeFromTop (30);
+                    continue;
+                }
                 if (item.width < 0) // flexible: takes the rest
                 {
                     item.comp->setBounds (row);
@@ -326,6 +334,9 @@ protected:
         rowItems.push_back ({ &c, width });
     }
 
+    // The next items go on a new line of the selector row
+    void addRowBreak() { rowItems.push_back ({ nullptr, 0 }); }
+
     void setDisplay (juce::Component& c)
     {
         display = &c;
@@ -361,6 +372,7 @@ protected:
     int titleWidth  = 130;
 
     static constexpr int kPresetRowHeight = 28;
+    static constexpr int kRowPitch        = 36;   // selector rows: 30 high + 6 between them
 
 private:
     void layoutKnobs (juce::Rectangle<int> r, int rows)

@@ -3,8 +3,10 @@
 // Guitar in -> envelope/onset detection + pitch tracker -> note logic ->
 // mono synth voice (+ SEQ/ARPEGGIO clock) -> stereo chorus -> dry/synth mix.
 // Optional MIDI input bypasses the tracker (last-note priority).
+// Optional MIDI output sends the played note to another synth (MidiNoteOut.h).
 #pragma once
 
+#include "MidiNoteOut.h"
 #include "PitchTracker.h"
 #include "SynthVoice.h"
 
@@ -25,6 +27,9 @@ struct EngineParams
     int   octaveShift = 0;          // -2..+2
     bool  pitchSnap = false;        // quantise tracked pitch to semitones
     bool  midiInput = false;        // play from MIDI notes instead of the guitar
+    int   midiOut = MidiNoteOut::Off; // send the played notes as MIDI (Off / Notes / NotesAndBend)
+    bool  cutGuitar = false;        // no dry guitar in the output, whatever the mix says
+    bool  internalSynth = true;     // false = this synth is silent (for playing another one over MIDI)
 };
 
 class MonolithicEngine
@@ -61,6 +66,7 @@ public:
         samplesSinceOnset = 1 << 30;
         candidateCount = 0;
         midiNoteCount = 0;
+        midiOut.stop (0);
     }
 
     void setParams (const EngineParams& p)
@@ -73,13 +79,26 @@ public:
             midiNoteCount = 0;
             releaseNote();
         }
+        const bool octaveChanged = p.octaveShift != params.octaveShift;
         params = p;
         if (soundChanged)
             rebuildPatch();
+
+        if (midiOut.setMode (p.midiOut) || octaveChanged)
+        {
+            midiOut.stop (0);
+            if (noteActive) midiOut.start (outPitch(), noteVelocity, 0);
+        }
+        midiOut.setLevel (p.effectLevelDb);
     }
 
     const EngineParams& getParams() const noexcept { return params; }
     const Patch& getCurrentPatch() const noexcept { return patch; }
+
+    // MIDI messages made since clearMidiOut(). Their positions count from there, over any number
+    // of process() calls.
+    const MidiNoteOut& getMidiOut() const noexcept { return midiOut; }
+    void clearMidiOut() noexcept { midiOut.clear(); midiOutTime = 0; }
 
     // Host transport, call once per block
     void setTransport (double bpmIn, double ppqPosition, bool isPlaying)
@@ -114,17 +133,32 @@ public:
     void process (const float* in, float* outL, float* outR, int numSamples)
     {
         const float effectTarget = dbToGain (params.effectLevelDb);
-        const float mixValue = std::clamp (params.mix, 0.0f, 1.0f);
-        const float dryTarget = (float) std::cos (0.5 * kPi * mixValue);
-        const float wetTarget = effectTarget * (float) std::sin (0.5 * kPi * mixValue);
+        // Without one of the two, the other one plays alone at its full level
+        const float mixValue = params.cutGuitar ? 1.0f : params.internalSynth ? std::clamp (params.mix, 0.0f, 1.0f) : 0.0f;
+        const float dryTarget = params.cutGuitar ? 0.0f : (float) std::cos (0.5 * kPi * mixValue);
+        const float wetTarget = params.internalSynth ? effectTarget * (float) std::sin (0.5 * kPi * mixValue) : 0.0f;
         const float threshold = dbToGain (-66.0f + 36.0f * (1.0f - std::clamp (params.sensitivity, 0.0f, 1.0f)));
 
-        for (int i = 0; i < numSamples; ++i)
+        if (params.internalSynth && voiceAsleep)
+            wakeVoice();
+
+        for (int i = 0; i < numSamples; ++i, ++midiOutTime)
         {
             const float x = in[i];
 
             if (! params.midiInput)
                 trackSample (x, threshold);
+
+            directGain += (dryTarget - directGain) * (1.0f - (float) levelCoef);
+
+            // switched off and faded out: don't spend CPU on a sound nobody hears
+            if (! params.internalSynth && (voiceAsleep || effectGain < 1.0e-4f))
+            {
+                voiceAsleep = true;
+                effectGain = 0.0f;
+                outL[i] = outR[i] = x * directGain;
+                continue;
+            }
 
             // pattern clock
             float patternPitch = 0.0f, patternFilter = 0.0f;
@@ -149,7 +183,6 @@ public:
             chorus.process (synth, patch.chorusMix, l, r);
 
             effectGain += (wetTarget - effectGain) * (1.0f - (float) levelCoef);
-            directGain += (dryTarget - directGain) * (1.0f - (float) levelCoef);
 
             outL[i] = l * effectGain + x * directGain;
             outR[i] = r * effectGain + x * directGain;
@@ -164,7 +197,7 @@ public:
     // Current SEQ/ARP step (0-based) while a pattern sound plays, otherwise -1
     int getPatternStep() const noexcept
     {
-        if (patch.pattern == PatternNone || ! noteActive || lastStep < 0) return -1;
+        if (patch.pattern == PatternNone || ! noteActive || lastStep < 0 || voiceAsleep) return -1;
         const int length = patch.pattern == PatternArp
             ? kArpPatterns[(size_t) std::clamp (patch.patternIndex, 0, (int) kArpPatterns.size() - 1)].length : 16;
         return (int) (lastStep % length);
@@ -173,6 +206,19 @@ public:
 private:
     static float dbToGain (float db) noexcept { return std::pow (10.0f, db / 20.0f); }
     double coef (double seconds) const { return std::exp (-1.0 / (seconds * sr)); }
+
+    // The internal synth is switched on again: start clean, on the note that is held (if any)
+    void wakeVoice()
+    {
+        voiceAsleep = false;
+        voice.reset();
+        chorus.reset();
+        if (noteActive)
+        {
+            voice.noteOn (currentMidi, true, true);
+            if (patch.pattern != PatternNone) restartPattern();
+        }
+    }
 
     void rebuildPatch()
     {
@@ -323,6 +369,8 @@ private:
                 noteVelocity = velocityFromPeak (dynEnv);
                 voice.retriggerEnvelopes();
                 if (patch.pattern != PatternNone) restartPattern();
+                currentMidi = midi;
+                midiOut.start (outPitch(), noteVelocity, midiOutTime);
             }
             changePitch (midi, true);
             return;
@@ -386,19 +434,23 @@ private:
         samplesSinceNoteStart = 0;
         ++noteOnCount;
         voice.noteOn (midi, retrigger, jump);
+        midiOut.start (outPitch(), noteVelocity, midiOutTime);
         if (retrigger && patch.pattern != PatternNone) restartPattern();
     }
 
     void changePitch (float midi, bool smallMove)
     {
-        (void) smallMove;
         currentMidi = midi;
         voice.setTargetPitch (midi);
+        midiOut.move (outPitch(), noteVelocity, smallMove, midiOutTime);
     }
+
+    float outPitch() const noexcept { return currentMidi + 12.0f * (float) params.octaveShift; }
 
     void releaseNote()
     {
         if (noteActive) voice.noteOff();
+        midiOut.stop (midiOutTime);
         noteActive = false;
         candidateCount = 0;
     }
@@ -478,6 +530,9 @@ private:
     PitchTracker tracker;
     SynthVoice voice;
     StereoChorus chorus;
+    MidiNoteOut midiOut;
+    int midiOutTime = 0;            // samples since clearMidiOut()
+    bool voiceAsleep = false;       // internal synth off and faded out
 
     double envAttack = 0, envRelease = 0, dynRelease = 0, slowCoef = 0, levelCoef = 0;
     float fastEnv = 0, slowEnv = 0, dynEnv = 0, notePeak = 1.0e-4f, noteVelocity = 1.0f;

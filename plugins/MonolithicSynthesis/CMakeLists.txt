@@ -4,7 +4,8 @@ project(MelonMonolithicSynthesis LANGUAGES C CXX)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/MelonCommon.cmake)
 
-# An audio effect (guitar in, synth out) that also accepts MIDI notes ("MIDI In" switch).
+# An audio effect (guitar in, synth out) that also accepts MIDI notes ("MIDI In" switch) and can send
+# the notes it hears ("MIDI Out").
 juce_add_plugin(MonolithicSynthesis
     VERSION                   ${MELON_VERSION}
     COMPANY_NAME              "${MELON_COMPANY_NAME}"
@@ -16,7 +17,7 @@ juce_add_plugin(MonolithicSynthesis
     FORMATS                   ${MELON_FORMATS}
     IS_SYNTH                  FALSE
     NEEDS_MIDI_INPUT          TRUE
-    NEEDS_MIDI_OUTPUT         FALSE
+    NEEDS_MIDI_OUTPUT         TRUE
     IS_MIDI_EFFECT            FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD   FALSE

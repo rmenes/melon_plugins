@@ -35,6 +35,9 @@ melon::params::Layout MonolithicSynthesisProcessor::createParameterLayout()
     addChoice (l, "octave", "Octave", { "-2", "-1", "0", "+1", "+2" }, 2);
     addBool (l, "snap", "Pitch Snap", false);
     addBool (l, "midi", "MIDI In", false);
+    addChoice (l, "midiout", "MIDI Out", { "Off", "Notes", "Notes + Bend" }, 0);
+    addBool (l, "synth", "Internal Synth", true);
+    addBool (l, "cut", "Cut Guitar", false);
     addOutputAndBypass (l);
     return l;
 }
@@ -53,6 +56,9 @@ EngineParams MonolithicSynthesisProcessor::currentParams() const
     p.octaveShift   = choice ("octave") - 2;
     p.pitchSnap     = flag ("snap");
     p.midiInput     = flag ("midi");
+    p.midiOut       = flag ("bypass") ? (int) MidiNoteOut::Off : choice ("midiout");   // bypassed: no notes left hanging
+    p.internalSynth = flag ("synth");
+    p.cutGuitar     = flag ("cut");
     return p;
 }
 
@@ -75,6 +81,13 @@ void MonolithicSynthesisProcessor::processBlock (juce::AudioBuffer<float>& buffe
         }
     }
     ProcessorBase::processBlock (buffer, midi);
+
+    // Only our own notes go out, not what came in
+    midi.clear();
+    const auto& out = engine.getMidiOut();
+    for (int i = 0; i < out.size(); ++i)
+        midi.addEvent (out[i].bytes.data(), (int) out[i].bytes.size(), juce::jlimit (0, juce::jmax (0, buffer.getNumSamples() - 1), out[i].time));
+    engine.clearMidiOut();
 }
 
 void MonolithicSynthesisProcessor::prepareDsp (double sampleRate, int maxBlock, int)
