@@ -24,6 +24,8 @@ inline std::vector<melon::FactoryPreset> factoryPresets()
         { "Big Filter Sweep",  { { "mode", (float) Sweep },    { "sound", 0 }, { "param3", 60.0f } } },
         { "Acid Sequence",     { { "mode", (float) Seq },      { "sound", 3 } } },
         { "Octave Arpeggio",   { { "mode", (float) Arpeggio }, { "sound", 0 }, { "mix", 70.0f } } },
+        // plays another synth over MIDI: no guitar and no sound of its own (midiout 2 = Notes + Bend)
+        { "MIDI Out Only",     { { "midiout", 2 }, { "synth", 0 }, { "cut", 1 } } },
     };
 }
 } // namespace monolithic

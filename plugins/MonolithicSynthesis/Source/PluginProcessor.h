@@ -14,8 +14,9 @@ public:
 
     melon::mono::EngineParams currentParams() const;
 
-    // MIDI input (used when the "MIDI In" switch is on)
+    // MIDI input (used when the "MIDI In" switch is on) and output (the "MIDI Out" setting)
     bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
 

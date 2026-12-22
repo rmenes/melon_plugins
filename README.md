@@ -175,7 +175,7 @@ Click a picture, or a name below, for that plugin's full manual.
 |---|---|
 | [**Melon Shifter**](plugins/Shifter/README.md) | Dual-voice harmonizer: ±24 semitones, detune, delay with climbing feedback |
 | [**Melon Guitar Synth**](plugins/GuitarSynth/README.md) | Micro Synthesizer-style guitar synth: 4 voices, Attack Delay, swept resonant filter |
-| [**Melon Monolithic Synthesis**](plugins/MonolithicSynthesis/README.md) | SY-200-style mono guitar synth with pitch tracking: 12 modes × 6 sounds, Direct mix, optional MIDI In |
+| [**Melon Monolithic Synthesis**](plugins/MonolithicSynthesis/README.md) | SY-200-style mono guitar synth with pitch tracking: 12 modes × 6 sounds, Direct mix, optional MIDI In, MIDI Out to play another synth |
 
 ### 🎚️ Dynamics, EQ and utilities
 

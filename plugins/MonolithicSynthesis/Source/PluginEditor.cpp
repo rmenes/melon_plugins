@@ -188,16 +188,22 @@ MonolithicSynthesisEditor::MonolithicSynthesisEditor (MonolithicSynthesisProcess
     addRowLabel ("Octave", 54);
     addChoiceBox ("octave", 64, false, "Shifts the synth up or down by whole octaves");
     addToggle ("snap", "Pitch Snap", 100, "Rounds the tracked pitch to the nearest semitone (bends then step instead of glide)");
+
+    addRowBreak();
     addToggle ("midi", "MIDI In", 90, "Play the synth from MIDI notes instead of the guitar (e.g. a MIDI pickup or a keyboard)");
+    addRowLabel ("MIDI Out", 66);
+    addChoiceBox ("midiout", 130, false, "Send the notes you play to another synth. Notes = semitones only, Notes + Bend = bends and vibrato too (set the other synth's bend range to 2 semitones)");
+    addToggle ("synth", "Internal Synth", 120, "The synth of this plugin. Switch it off to hear only the synth that you play over MIDI Out");
+    addToggle ("cut", "Cut Guitar", 100, "Removes your dry guitar from the output, whatever Mix is set to");
 
     paramKnobs[0] = &addKnob ("param1", "Param 1", "Mode-specific parameter (its name changes with the mode). 50 % = the sound as designed");
     paramKnobs[1] = &addKnob ("param2", "Param 2", "Mode-specific parameter (its name changes with the mode). 50 % = the sound as designed");
     paramKnobs[2] = &addKnob ("param3", "Param 3", "Mode-specific parameter (its name changes with the mode). 50 % = the sound as designed");
-    addKnob ("effect", "Effect", "Level of the synth");
+    addKnob ("effect", "Effect", "Level of the synth (also of the one you play over MIDI Out, if it follows MIDI volume)");
     addKnob ("mix", "Mix", "Balance between your dry guitar and the synth: 0 % = guitar only, 100 % = synth only, 50 % = both at equal loudness");
     sensitivityKnob = &addKnob ("sensitivity", "Sensitivity", "How easily notes trigger. Raise it if soft notes are missed, lower it if string noise triggers notes. The orange mark in the Input meter is the trigger level");
 
-    finishSetup (900, 600, 800, 560);
+    finishSetup (900, 636, 800, 596);
 }
 
 void MonolithicSynthesisEditor::updateMode (int mode)
